@@ -176,7 +176,15 @@ module Highlight
     property last_index : Int32 = 0
 
     def initialize(source : String, ignore_case : Bool = false)
-      opts = Regex::Options::MULTILINE
+      # MULTILINE: JS-флаг 'm' (в Crystal он же включает DOTALL — точку
+      # разворачиваем в js_regex.cr:translate). MATCH_INVALID_UTF: PCRE2
+      # по умолчанию валидирует UTF-8 ВСЕГО остатка субъекта при каждом
+      # pcre2_match — на большом файле это O(n²). Crystal-строка читается
+      # из файла и не обязана быть валидной, поэтому вместо
+      # MatchOptions::NO_UTF_CHECK (UB на невалидных байтах) просим
+      # MATCH_INVALID_UTF: валидация пропускается, невалидные байты
+      # просто никогда не совпадают.
+      opts = Regex::Options::MULTILINE | Regex::Options::MATCH_INVALID_UTF
       opts |= Regex::Options::IGNORE_CASE if ignore_case
       translated = JSRegex.translate(source)
       if ENV["HLJS_TRACE"]?
@@ -224,7 +232,12 @@ module Highlight
     end
 
     # exec + проверка, что совпадение начинается ровно с pos
-    # (JS: re.exec(lexeme) c match.index === 0 — «начинается с»)
+    # (JS: re.exec(lexeme) c match.index === 0 — «начинается с»).
+    # ВАЖНО: без MatchOptions::ANCHORED — опция(и) в pcre2_match, кроме
+    # NO_UTF_CHECK, отключают JIT-диспетчер: интерпретатор на каждом
+    # вызове валидирует UTF-8 всего субъекта (замер: 276 мс против
+    # 0.08 мс на 2000 вызовов). Длина среза ограничена ENDSLICE_CAP,
+    # поэтому прямой поиск leftmost-совпадения в JIT дёшев.
     def self.match_starts_with(re : Regex, lexeme : String) : Bool
       md = re.match(lexeme)
       !md.nil? && md.begin(0) == 0

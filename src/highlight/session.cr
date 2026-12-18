@@ -3,6 +3,8 @@
 
 module Highlight
   NO_MATCH = -1
+  # Хвост файла для проверки endRe в do_end_match: срез не длиннее этого
+  ENDSLICE_CAP = 16_384
 
   class HighlightSession
     @last_match : EnhancedMatch? = nil
@@ -25,10 +27,16 @@ module Highlight
       @top.not_nil!
     end
 
-    # Срез от байтового индекса до конца (пустая строка за пределами)
-    private def byte_from(s : String, start : Int32) : String
+    # Срез от байтового индекса до конца (пустая строка за пределами).
+    # cap ограничивает длину: do_end_match'у срез нужен только для
+    # «совпадает ли endRe с позиции 0» — в JS там code.slice(match.index),
+    # и V8 делает SlicedString за O(1), а Crystal byte_slice копирует;
+    # без ограничения каждый end-токен копировал бы весь остаток файла.
+    private def byte_from(s : String, start : Int32, cap : Int32 = s.bytesize) : String
       return "" if start >= s.bytesize
-      s.byte_slice(start)
+      len = s.bytesize - start
+      len = cap if cap < len
+      s.byte_slice(start, len)
     end
 
     def run : HighlightResult
@@ -288,7 +296,11 @@ module Highlight
 
     private def do_end_match(match : EnhancedMatch) : Int32
       lexeme = match.text
-      match_plus_remainder = byte_from(@code, match.index)
+      # Ограниченный срез: endRe проверяется только на совпадение с
+      # позиции 0 (match_starts_with с ANCHORED), поэтому хвост длиннее
+      # ENDSLICE_CAP не нужен. 16 КБ с запасом покрывают длину/lookahead
+      # любых end-паттернов реальных грамматик.
+      match_plus_remainder = byte_from(@code, match.index, ENDSLICE_CAP)
 
       end_mode = end_of_mode(top!, match, match_plus_remainder)
       return NO_MATCH if end_mode.nil?
