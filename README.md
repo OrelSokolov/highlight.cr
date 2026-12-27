@@ -1,4 +1,4 @@
-# highlight.cr
+# highlight.cr [![CI](https://github.com/OrelSokolov/highlight.cr/actions/workflows/ci.yml/badge.svg)](https://github.com/OrelSokolov/highlight.cr/actions/workflows/ci.yml)
 
 A [Crystal](https://crystal-lang.org) port of
 [highlight.js](https://highlightjs.org) **11.12.0** — syntax highlighting
