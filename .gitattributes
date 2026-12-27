@@ -1,0 +1,8 @@
+# Byte-for-byte oracle suite: snippets and expected.yml must keep LF on
+# every platform (Windows runners default to core.autocrlf=true, which
+# breaks byte-offsets and the HTML comparison).
+* text=auto eol=lf
+
+# VCS/service files
+.github/workflows/*.yml text eol=lf
+*.sh text eol=lf
